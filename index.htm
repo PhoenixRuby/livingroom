@@ -77,11 +77,11 @@ select{font:inherit;color:#493524;background:#fcfaf1e8;border:1px solid #bcb2a1;
 </head>
 <body>
 <main>
-  <canvas tabindex="0" aria-label="互動 3D 實木客廳。可拖曳矮凳、椅墊、抱枕與抽屜把手，點一下抱枕可翻面。開啟排列家具可拖曳家具換位與轉向。拖曳空白處或按方向鍵旋轉視角，捲動或按加減鍵縮放。"></canvas>
+  <canvas tabindex="0" aria-label="互動 3D 實木客廳。可拖曳矮凳、椅墊、抱枕與抽屜把手，點一下抱枕可翻面。開啟排列家具可拖曳家具換位與轉向。拖曳空白處或按方向鍵旋轉視角，雙指開合、捲動或按加減鍵縮放。"></canvas>
   <header>
     <div>
       <h1>實木客廳</h1>
-      <p>拖曳矮凳、椅墊、抱枕或抽屜把手 · 點抱枕翻面<span class="wheel-hint"> · 捲動縮放</span><span class="touch-hint"> · ＋／－縮放</span></p>
+      <p>拖曳矮凳、椅墊、抱枕或抽屜把手 · 點抱枕翻面<span class="wheel-hint"> · 捲動縮放</span><span class="touch-hint"> · 雙指開合縮放</span></p>
     </div>
     <div class="camera-tools">
       <select id="scope" aria-label="觀察範圍">
@@ -1624,9 +1624,17 @@ function pan(dx,dy){
     .map(v=>clamp(v,-1.6,1.6));
   schedule();
 }
-function zoomBy(factor){
+function zoomBy(factor,anchor=null){
   const maxZoom=Math.min(scope==='room'?5.2:3.8,frameDistance(1)/.67);
-  desired.zoom=clamp(desired.zoom*factor,.53,maxZoom);
+  const next=clamp(desired.zoom*factor,.53,maxZoom);
+  if(anchor&&next!==desired.zoom){
+    const [x,y]=anchor;
+    const scale=2*(frameDistance(desired.zoom)-frameDistance(next))*FOV/bounds.height;
+    const right=mul(cameraView.right,(x-bounds.left-bounds.width/2)*scale);
+    const up=mul(cameraView.up,(bounds.top+bounds.height/2-y)*scale);
+    desired.pan=add(desired.pan,add(right,up)).map(v=>clamp(v,-1.6,1.6));
+  }
+  desired.zoom=next;
   schedule();
 }
 for(const button of presets) button.addEventListener('click',()=>chooseView(button.dataset.view));
@@ -2159,8 +2167,27 @@ function dragFurniture(g,x,y){
   }
   moveFurniture(item,add(g.position,delta),g.yaw);
 }
+const canvasTouches=new Map();
+let pinching=false,pinchSpan=0;
+function pinchSample(){
+  if(canvasTouches.size<2)return null;
+  const [a,b]=canvasTouches.values();
+  return {span:Math.max(12,Math.hypot(...sub(a,b))),center:mul(add(a,b),.5)};
+}
 canvas.addEventListener('pointerdown',e=>{
-  if(gesture||trackGesture||!cameraView||![0,1,2].includes(e.button))return;
+  if(trackGesture||!cameraView||![0,1,2].includes(e.button))return;
+  if(e.pointerType==='touch'){
+    if(gesture&&!canvasTouches.has(gesture.id))return;
+    canvasTouches.set(e.pointerId,[e.clientX,e.clientY]);
+    if(pinching||canvasTouches.size>=2){
+      if(gesture)finishGesture({pointerId:gesture.id},true);
+      pinching=true;
+      if(canvasTouches.size===2)pinchSpan=pinchSample().span;
+      canvas.setPointerCapture(e.pointerId);
+      return;
+    }
+  }
+  if(gesture||pinching)return;
   const isPan=e.shiftKey||e.button!==0||panMode.getAttribute('aria-pressed')==='true';
   const ray=screenRay(e.clientX,e.clientY);
   const hit=!isPan&&layoutActive?pickFurniture(ray):null;
@@ -2183,6 +2210,15 @@ canvas.addEventListener('pointerdown',e=>{
 });
 canvas.addEventListener('pointermove',e=>{
   if(!cameraView)return;
+  if(canvasTouches.has(e.pointerId))canvasTouches.set(e.pointerId,[e.clientX,e.clientY]);
+  if(pinching){
+    const sample=pinchSample();
+    if(sample&&sample.span!==pinchSpan){
+      zoomBy(sample.span/pinchSpan,sample.center);
+      pinchSpan=sample.span;
+    }
+    return;
+  }
   if(!gesture){
     if(e.pointerType==='mouse'){
       const ray=screenRay(e.clientX,e.clientY);
@@ -2272,9 +2308,18 @@ function finishGesture(e,cancelled){
   canvas.removeAttribute('data-cushion');
   schedule();
 }
-canvas.addEventListener('pointerup',e=>finishGesture(e,false));
-canvas.addEventListener('pointercancel',e=>finishGesture(e,true));
-canvas.addEventListener('lostpointercapture',e=>finishGesture(e,true));
+function finishCanvasPointer(e,cancelled){
+  if(canvasTouches.delete(e.pointerId)&&pinching){
+    // The remaining finger belongs to the pinch until it also lifts.
+    pinchSpan=pinchSample()?.span||0;
+    if(!canvasTouches.size)pinching=false;
+    return;
+  }
+  finishGesture(e,cancelled);
+}
+canvas.addEventListener('pointerup',e=>finishCanvasPointer(e,false));
+canvas.addEventListener('pointercancel',e=>finishCanvasPointer(e,true));
+canvas.addEventListener('lostpointercapture',e=>finishCanvasPointer(e,true));
 canvas.addEventListener('pointerleave',()=>{
   if(gesture)return;
   canvas.removeAttribute('data-furniture');
