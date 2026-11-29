@@ -61,7 +61,10 @@ select{font:inherit;color:#493524;background:#fcfaf1e8;border:1px solid #bcb2a1;
 .layout input{width:clamp(85px,14vw,150px);accent-color:#735237}
 .layout output{min-width:3ch;font-variant-numeric:tabular-nums}
 .layout-hint{flex-basis:100%;color:var(--muted);font-size:12px}
-#layout-mode{white-space:nowrap;border:1px solid #bcb2a1;border-radius:8px;background:#fcfaf1e8;padding:6px 11px;min-height:36px}
+#layout-mode,#reset-positions{white-space:nowrap;border:1px solid #bcb2a1;border-radius:8px;background:#fcfaf1e8;padding:6px 11px;min-height:36px}
+#reset-positions:hover{background:#efe3cf}
+#layout-status{display:block;margin:5px 0 0;color:var(--muted);font-size:12px}
+#layout-status:empty{display:none}
 #layout-mode[aria-pressed=true]{color:#fff9ed;background:#564331}
 .object-tools{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
 #object-action,#flip{color:#fff8ed;background:#735237;border:1px solid #64462f;
@@ -150,6 +153,7 @@ select{font:inherit;color:#493524;background:#fcfaf1e8;border:1px solid #bcb2a1;
           <button id="reset" type="button" aria-label="重設視角" title="重設視角"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-8 9 8M6 10v10h12V10M10 20v-6h4v6"/></svg></button>
         </div>
         <button id="layout-mode" type="button" aria-pressed="false" aria-controls="layout">排列家具</button>
+        <button id="reset-positions" type="button">重置位置</button>
       </div>
       <div class="action">
         <span id="item-label" class="choice-title">物件</span>
@@ -176,6 +180,7 @@ select{font:inherit;color:#493524;background:#fcfaf1e8;border:1px solid #bcb2a1;
         <label for="furniture-angle">角度 <input id="furniture-angle" type="range" min="-180" max="180" step="1"><output id="angle-value" for="furniture-angle"></output></label>
         <span class="layout-hint" id="layout-hint">拖曳家具可換位，拖曳空白處可轉視角。</span>
       </div>
+      <output id="layout-status" role="status"></output>
       <p class="gesture-hint">拖曳空白處轉視角 · 點抱枕翻面<span class="wheel-hint"> · 捲動縮放</span><span class="touch-hint"> · 雙指開合縮放</span></p>
     </section>
   </aside>
@@ -1545,6 +1550,7 @@ for(const stool of stools)stool.yaw=table.yaw;
 const currentFurniture=model=>model.mount?.pad.furniture||model.surface?.furniture||model.floorFurniture||model.furniture||model;
 const inScope=model=>scope==='room'||currentFurniture(model).key===scope;
 const layoutMode=document.querySelector('#layout-mode'),layoutPanel=document.querySelector('#layout');
+const resetPositions=document.querySelector('#reset-positions'),layoutStatus=document.querySelector('#layout-status');
 const layoutItem=document.querySelector('#layout-item'),angleInput=document.querySelector('#furniture-angle');
 const angleValue=document.querySelector('#angle-value'),layoutHint=document.querySelector('#layout-hint');
 const moveButton=document.querySelector('#move-furniture'),rotateButton=document.querySelector('#rotate-furniture');
@@ -1596,6 +1602,7 @@ angleInput.addEventListener('input',()=>{
   if(gesture)return;
   const item=layoutSelected,yaw=Number(angleInput.value)*Math.PI/180;
   moveFurniture(item,rotationOrigin(item),yaw);
+  saveLayout();
 });
 addChoice(pillowPlace,'','放置抱枕…');
 for(const pad of pads){
@@ -1906,6 +1913,7 @@ canvas.addEventListener('keydown',e=>{
       const axis=/Left|Right/.test(e.key)?right:[right[2],0,-right[0]];
       moveFurniture(item,add(item.position,mul(axis,direction*.05)),item.yaw);
     }
+    saveLayout();
     return;
   }
   const keys={ArrowLeft:()=>orbit(-16,0),ArrowRight:()=>orbit(16,0),ArrowUp:()=>orbit(0,14),
@@ -2031,7 +2039,7 @@ function rotationOrigin(item){
   if(item.kind==='stool'&&!item.detached&&item.offset<item.travel)return slidePosition(item,item.travel);
   return item.position;
 }
-function moveFurniture(item,position,yaw){
+function positionFurniture(item,position,yaw){
   if(!position.every(Number.isFinite)||!Number.isFinite(yaw))return;
   const previous={position:item.position,rotation:item.rotation};
   const angle=wrapAngle(yaw),turn=wrapAngle(angle-item.yaw);
@@ -2069,6 +2077,9 @@ function moveFurniture(item,position,yaw){
       pillow.rotation=rotation(pillow.yaw,pillow.pitch,pillow.face);
     }
   }
+}
+function moveFurniture(item,position,yaw){
+  positionFurniture(item,position,yaw);
   updateFootprints();
   selectFurniture(item);
   viewSelected(null);
@@ -2111,7 +2122,7 @@ function mountPosition(mount,item){
   const base=frame?pad.home:pad.position;
   return add(base,rotate(f.rotation,[dx,y-seatY,z-seatZ]));
 }
-function go(item,place,position,mount=null,surface=null){
+function go(item,place,position,mount=null,surface=null,commit=true){
   const before=currentFurniture(item);
   if(item.kind==='pillow'){
     const outgoing=item.routePurpose==='exit'?item.route.slice():
@@ -2135,6 +2146,7 @@ function go(item,place,position,mount=null,surface=null){
   }
   selectItem(item);
   shadowDirty=true;
+  if(commit)saveLayout();
   schedule();
 }
 function placeOnFloor(item,target=item.parking){
@@ -2168,11 +2180,13 @@ function setSlide(item,open){
   item.targetOffset=open||blocked?item.travel:0;
   selectItem(item);
   if(blocked)status.value='先移開這個矮凳位置下的抱枕，再推回矮凳。';
+  saveLayout();
   schedule();
 }
 function flip(item){
   if(item.kind!=='pillow') return;
   item.targetFace+=Math.PI;
+  saveLayout();
   schedule();
 }
 objectAction.addEventListener('click',()=>{
@@ -2544,6 +2558,7 @@ function finishGesture(e,cancelled){
           updateFootprints();
         }
       }
+      if(!cancelled&&ended.changed)saveLayout();
       break;
     case 'stool-home':
       if(!cancelled)setSlide(item,false);
@@ -2565,7 +2580,7 @@ function finishGesture(e,cancelled){
     case 'soft-drag': {
       if(cancelled){
         const saved=ended.saved;
-        go(item,saved.place,saved.target,saved.mount,saved.surface);
+        go(item,saved.place,saved.target,saved.mount,saved.surface,false);
       }else if(ended.landing){
         go(item,ended.landing.surface?'table':'seat',ended.landing.position,ended.landing.mount,ended.landing.surface);
       }else{
@@ -2601,6 +2616,111 @@ canvas.addEventListener('webglcontextlost',e=>{
   error.textContent='3D 繪圖暫時中斷，重新整理即可再次開啟。';
   error.hidden=false;
 });
+
+const layoutKey='livingroom-3d-layout-v1';
+function captureLayout(){
+  const collect=(items,read)=>Object.fromEntries(items.map(item=>[item.key,read(item)]));
+  const pose=item=>({position:item.position.slice(),yaw:item.yaw});
+  return {
+    furniture:collect(furniture,pose),
+    slides:collect(slidingItems,item=>item.detached?pose(item):{offset:item.targetOffset}),
+    pads:collect(pads,item=>({place:item.place,target:item.target.slice(),yaw:Math.atan2(-item.rotation[2],item.rotation[0])})),
+    pillows:collect(pillows,item=>({
+      place:item.place,target:item.target.slice(),yaw:item.targetYaw,face:item.targetFace%(2*Math.PI),
+      surface:item.surface?.key,floorFurniture:item.floorFurniture?.key,
+      mount:item.mount?{pad:item.mount.pad.key,dx:item.mount.dx,flat:!!item.mount.flat,frame:!!item.mount.frame}:null
+    }))
+  };
+}
+const defaultLayout=captureLayout();
+const validPoint=point=>Array.isArray(point)&&point.length===3&&point.every(value=>Number.isFinite(value)&&Math.abs(value)<16);
+const validPose=entry=>entry&&validPoint(entry.position)&&Number.isFinite(entry.yaw);
+function applyLayout(saved){
+  // Restore supports first so their attached items use the reconstructed geometry.
+  for(const item of furniture){
+    const entry=saved?.furniture?.[item.key];
+    const pose=validPose(entry)?entry:defaultLayout.furniture[item.key];
+    positionFurniture(item,pose.position,pose.yaw);
+  }
+  for(const item of slidingItems){
+    const entry=saved?.slides?.[item.key];
+    item.detached=item.kind==='stool'&&!!validPose(entry);
+    const offset=Number.isFinite(entry?.offset)?clamp(entry.offset,0,item.travel):0;
+    item.offset=item.targetOffset=offset;
+    if(item.detached)positionFurniture(item,entry.position,entry.yaw);
+    else{
+      item.position=slidePosition(item,offset);
+      item.rotation=item.furniture.rotation;
+      if(item.kind==='stool')item.yaw=item.furniture.yaw;
+    }
+  }
+  for(const item of pads){
+    const entry=saved?.pads?.[item.key];
+    const onFloor=entry?.place==='floor'&&validPoint(entry.target)&&Number.isFinite(entry.yaw);
+    item.place=onFloor?'floor':'seat';
+    item.position=onFloor?[entry.target[0],floorY,entry.target[2]]:item.home.slice();
+    item.target=item.position.slice();
+    item.rotation=onFloor?rotation(entry.yaw):item.furniture.rotation;
+    item.mount=null;
+    item.attached=false;
+  }
+  for(const item of pillows){
+    const entry=saved?.pillows?.[item.key];
+    const pad=pads.find(pad=>pad.key===entry?.mount?.pad);
+    const surface=pillowSurfaces.find(surface=>surface.key===entry?.surface);
+    const hasPosition=validPoint(entry?.target);
+    const onSeat=entry?.place==='seat'&&pad&&Number.isFinite(entry.mount.dx);
+    const onTable=entry?.place==='table'&&surface&&hasPosition;
+    const onFloor=entry?.place==='floor'&&hasPosition;
+    item.place=onTable?'table':onFloor?'floor':'seat';
+    item.mount=onSeat?{pad,dx:clamp(entry.mount.dx,-.12,.12),flat:!!entry.mount.flat,frame:!!entry.mount.frame}
+      :item.place==='seat'?{...item.homeMount}:null;
+    item.surface=onTable?surface:null;
+    item.floorFurniture=onFloor?furniture.find(f=>f.key===entry.floorFurniture):null;
+    const savedFace=Number.isFinite(entry?.face)?entry.face%(2*Math.PI):defaultLayout.pillows[item.key].face;
+    item.targetFace=item.face=savedFace;
+    item.targetYaw=onTable?surface.furniture.yaw:onFloor&&Number.isFinite(entry.yaw)?wrapAngle(entry.yaw):item.homeYaw;
+    item.targetPitch=-Math.PI/2;
+    item.target=item.mount?mountPosition(item.mount,item):onFloor?
+      [entry.target[0],pillowFloor,entry.target[2]]:entry.target.slice();
+    item.position=item.target.slice();
+    item.yaw=item.targetYaw;
+    item.pitch=item.targetPitch;
+    item.rotation=rotation(item.yaw,item.pitch,item.face);
+    item.attached=!!item.mount;
+    item.route=[];
+    item.routePurpose=null;
+  }
+  updateFootprints();
+  selectFurniture(layoutSelected);
+  populateItems();
+  shadowDirty=true;
+  schedule();
+}
+function saveLayout(){
+  try{
+    localStorage.setItem(layoutKey,JSON.stringify(captureLayout()));
+    layoutStatus.textContent='';
+  }catch{
+    layoutStatus.textContent='瀏覽器無法儲存目前配置。';
+  }
+}
+function restoreLayout(){
+  let saved;
+  try{saved=JSON.parse(localStorage.getItem(layoutKey));}catch{return;}
+  if(saved&&typeof saved==='object'&&!Array.isArray(saved))applyLayout(saved);
+}
+resetPositions.addEventListener('click',()=>{
+  if(gesture||pinching)return;
+  applyLayout(defaultLayout);
+  try{
+    localStorage.removeItem(layoutKey);
+    layoutStatus.textContent='已重置位置';
+  }catch{
+    layoutStatus.textContent='已重置位置，瀏覽器無法清除已存配置。';
+  }
+});
+restoreLayout();
 new ResizeObserver(()=>{
   syncDivider();
   schedule();
