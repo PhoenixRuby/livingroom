@@ -1371,7 +1371,8 @@ const mainProgram=program(positionSource+`
 `,(derivatives?'#extension GL_OES_standard_derivatives : enable\n#define HAS_DERIVATIVES 1\n':'')+`
   precision highp float;
   uniform vec3 uEye,uLight;
-  uniform sampler2D uShadow,uPrint;
+  uniform sampler2D uShadow,uPrint,uWetFloor;
+  uniform vec4 uWetArea;
   uniform vec3 uVacuumPosition;
   uniform vec2 uDockXZ;
   uniform float uShadowStep,uFloorOpacity;
@@ -1497,6 +1498,13 @@ const mainProgram=program(positionSource+`
       float glow=.97+.07*exp(-dot(p+vec2(.8,-.5),p+vec2(.8,-.5))*.43);
       result=porcelain*(glow-(1.0-shade)*.18-stain)+pow(spec,34.0)*.032*shade;
       if(uVacuumPosition.y>=0.0){
+        vec2 wetUV=(p-uWetArea.xy)/uWetArea.zw;
+        if(all(greaterThanEqual(wetUV,vec2(0.0)))&&all(lessThanEqual(wetUV,vec2(1.0)))){
+          float wet=texture2D(uWetFloor,wetUV).r;
+          float glancing=pow(1.0-max(dot(n,toEye),0.0),3.0);
+          float sheen=.013+.12*pow(spec,16.0)+.065*glancing;
+          result=result*(1.0-wet*.115)+vec3(.94,.97,1.0)*wet*sheen*mix(.24,1.0,shade);
+        }
         float contact=1.0-smoothstep(.065,.195,length(p-uVacuumPosition.xz));
         result*=1.0-contact*.24;
       }
@@ -1552,7 +1560,7 @@ const mainProgram=program(positionSource+`
   }
 `);
 const depthUniform=uniformMap(depthProgram,'uMatrix','uOffset','uRotation');
-const mainUniform=uniformMap(mainProgram,'uMatrix','uOffset','uRotation','uLightMatrix','uEye','uLight','uMaterial','uShadow','uPrint','uShadowStep','uFloorOpacity','uFloorFurniture[0]','uVacuumPosition','uDockXZ');
+const mainUniform=uniformMap(mainProgram,'uMatrix','uOffset','uRotation','uLightMatrix','uEye','uLight','uMaterial','uShadow','uPrint','uShadowStep','uFloorOpacity','uFloorFurniture[0]','uVacuumPosition','uDockXZ','uWetFloor','uWetArea');
 
 function upload(mesh) {
   if (mesh.vertices.length/13>65535) throw new Error('模型索引超出範圍 ' + mesh.vertices.length/13);
@@ -2197,10 +2205,13 @@ function zoomBy(factor,anchor=null){
   desired.zoom=next;
   schedule();
 }
+const cameraDirections={
+  ArrowLeft:[-16,0],ArrowRight:[16,0],ArrowUp:[0,14],ArrowDown:[0,-14]
+};
+const dialKeys={up:'ArrowUp',down:'ArrowDown',left:'ArrowLeft',right:'ArrowRight'};
 const dialBall=document.querySelector('#dial-ball');
-const dialDirections={up:[0,18],down:[0,-18],left:[18,0],right:[-18,0]};
 for(const button of document.querySelectorAll('[data-dial]')){
-  button.addEventListener('click',()=>orbit(...dialDirections[button.dataset.dial]));
+  button.addEventListener('click',()=>orbit(...cameraDirections[dialKeys[button.dataset.dial]]));
 }
 document.querySelector('#dial-plus').addEventListener('click',()=>zoomBy(1.18));
 document.querySelector('#dial-minus').addEventListener('click',()=>zoomBy(1/1.18));
@@ -2216,7 +2227,7 @@ dialBall.addEventListener('pointermove',event=>{
   const dx=event.clientX-dialDrag.x,dy=event.clientY-dialDrag.y;
   if(!dialDrag.moved&&Math.hypot(dx,dy)<3)return;
   dialDrag.moved=true;
-  orbit(dx*1.55,dy*1.55);
+  orbit(dx,dy);
   dialDrag.x=event.clientX;
   dialDrag.y=event.clientY;
 });
@@ -2256,8 +2267,13 @@ canvas.addEventListener('keydown',e=>{
     saveLayout();
     return;
   }
-  const keys={ArrowLeft:()=>orbit(-16,0),ArrowRight:()=>orbit(16,0),ArrowUp:()=>orbit(0,14),
-    ArrowDown:()=>orbit(0,-14),'+':()=>zoomBy(1.18),'=':()=>zoomBy(1.18),'-':()=>zoomBy(1/1.18),
+  const direction=cameraDirections[e.key];
+  if(Array.isArray(direction)){
+    e.preventDefault();
+    orbit(...direction);
+    return;
+  }
+  const keys={'+':()=>zoomBy(1.18),'=':()=>zoomBy(1.18),'-':()=>zoomBy(1/1.18),
     Home:()=>chooseView('home',true)};
   if(keys[e.key]){e.preventDefault();keys[e.key]();}
 });
@@ -2605,6 +2621,66 @@ function moveSlide(item,dt){
 }
 // The room has a fading floor, so the cleaning area is an explicit rectangle.
 const vacuumArea={left:-1.30,top:-.97,width:6.42,depth:3.55};
+const wetWidth=256,wetDepth=144,wetDuration=8;
+const wetTexels=new Uint8Array(wetWidth*wetDepth);
+const wetExpiry=new Float32Array(wetTexels.length);
+const wetTexture=gl.createTexture();
+gl.activeTexture(gl.TEXTURE2);
+gl.bindTexture(gl.TEXTURE_2D,wetTexture);
+gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
+gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);
+gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+gl.texImage2D(gl.TEXTURE_2D,0,gl.LUMINANCE,wetWidth,wetDepth,0,gl.LUMINANCE,gl.UNSIGNED_BYTE,wetTexels);
+let wetUntil=0,wetLastUpload=-1,wetRedrawTimer=null,wetTextureHasWater=false;
+
+function wetFloorUnderMops(from,to,yaw,now){
+  const radius=.063,scaleX=wetWidth/vacuumArea.width,scaleZ=wetDepth/vacuumArea.depth;
+  const s=Math.sin(yaw),c=Math.cos(yaw);
+  const [dx,dz]=[to[0]-from[0],to[1]-from[1]];
+  const travel2=dx*dx+dz*dz;
+  if(travel2===0)return;
+  for(const pad of [-.057,.057]){
+    // Match the offsets of the two rear pads on the robot model.
+    const ax=from[0]+pad*c-.075*s,az=from[1]-pad*s-.075*c;
+    const bx=ax+dx,bz=az+dz;
+    const left=Math.max(0,Math.floor((Math.min(ax,bx)-radius-vacuumArea.left)*scaleX));
+    const right=Math.min(wetWidth-1,Math.floor((Math.max(ax,bx)+radius-vacuumArea.left)*scaleX));
+    const top=Math.max(0,Math.floor((Math.min(az,bz)-radius-vacuumArea.top)*scaleZ));
+    const bottom=Math.min(wetDepth-1,Math.floor((Math.max(az,bz)+radius-vacuumArea.top)*scaleZ));
+    for(let row=top;row<=bottom;row++){
+      const z=vacuumArea.top+(row+.5)/scaleZ-az;
+      for(let column=left;column<=right;column++){
+        const x=vacuumArea.left+(column+.5)/scaleX-ax;
+        const t=clamp((dx*x+dz*z)/travel2,0,1);
+        const distance=Math.hypot(x-t*dx,z-t*dz);
+        if(distance>=radius)continue;
+        const opacity=1-smooth(clamp((distance-.040)/(radius-.040),0,1));
+        const i=row*wetWidth+column;
+        wetExpiry[i]=Math.max(wetExpiry[i],now+wetDuration*opacity);
+      }
+    }
+  }
+  wetUntil=now+wetDuration;
+}
+function updateWetFloor(now){
+  const wet=now<wetUntil;
+  if(!wet&&!wetTextureHasWater)return false;
+  if(wet&&now-wetLastUpload<.055)return true;
+  if(wet){
+    for(let i=0;i<wetExpiry.length;i++){
+      wetTexels[i]=Math.round(255*smooth(clamp((wetExpiry[i]-now)/wetDuration,0,1)));
+    }
+  }else{
+    wetTexels.fill(0);
+  }
+  gl.activeTexture(gl.TEXTURE2);
+  gl.bindTexture(gl.TEXTURE_2D,wetTexture);
+  gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,wetWidth,wetDepth,gl.LUMINANCE,gl.UNSIGNED_BYTE,wetTexels);
+  wetTextureHasWater=wet;
+  wetLastUpload=now;
+  return wet;
+}
 const vacuumStep=.075,vacuumClearance=vacuumRadius+.010;
 const vacuumColumns=1+Math.floor((vacuumArea.width-2*vacuumClearance)/vacuumStep);
 const vacuumRows=1+Math.floor((vacuumArea.depth-2*vacuumClearance)/vacuumStep);
@@ -3124,7 +3200,10 @@ function advanceVacuum(dt){
   const next=amount===1?step.point:[from[0]+dx*amount,from[1]+dz*amount];
   setVacuumPose(next,yaw);
   if(vacuum.intent==='cleaning'&&amount>0)recordVacuumScan(from,next);
-  if(step.clean&&amount>0)recordVacuumTravel(from,next);
+  if(step.clean&&amount>0){
+    recordVacuumTravel(from,next);
+    wetFloorUnderMops(from,next,yaw,lastFrame/1000);
+  }
   vacuum.paintDistance+=distance*amount;
   if(vacuum.paintDistance>.055||amount===1){
     paintVacuumMap();
@@ -3272,9 +3351,16 @@ function render(now){
     drawModels(depthUniform,false);
     shadowDirty=false;
   }
+  const drying=updateWetFloor(now/1000);
   drawScene(sceneMatrix,width,height,guide);
   saveImage.disabled=false;
   if(moving||fitMoving||(panning&&easing<1))schedule();
+  else if(drying&&scope==='room'&&wetRedrawTimer===null){
+    wetRedrawTimer=setTimeout(()=>{
+      wetRedrawTimer=null;
+      schedule();
+    },65);
+  }
 }
 function drawScene(matrix,width,height,placementGuide=null){
   gl.bindFramebuffer(gl.FRAMEBUFFER,null);
@@ -3297,6 +3383,10 @@ function drawScene(matrix,width,height,placementGuide=null){
   gl.activeTexture(gl.TEXTURE1);
   gl.bindTexture(gl.TEXTURE_2D,printTexture);
   gl.uniform1i(mainUniform.uPrint,1);
+  gl.activeTexture(gl.TEXTURE2);
+  gl.bindTexture(gl.TEXTURE_2D,wetTexture);
+  gl.uniform1i(mainUniform.uWetFloor,2);
+  gl.uniform4f(mainUniform.uWetArea,vacuumArea.left,vacuumArea.top,vacuumArea.width,vacuumArea.depth);
   gl.uniform3f(mainUniform.uVacuumPosition,vacuum.point[0],scope==='room'?0:-1,vacuum.point[1]);
   gl.uniform2f(mainUniform.uDockXZ,vacuumDock.position[0],vacuumDock.position[2]);
   const floorOpacity=smooth(clamp((cameraView.eye[1]+.24)/.29,0,1));
