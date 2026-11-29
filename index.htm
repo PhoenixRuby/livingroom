@@ -122,14 +122,14 @@ select{font:inherit;color:#493524;background:#fcfaf1e8;border:1px solid #bcb2a1;
       <h1>客廳</h1>
       <div class="quick-tools">
         <button id="save-image" type="button" aria-label="儲存高清圖片" title="儲存高清圖片" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-4-4 4 4 4-4M4 16v4h16v-4"/></svg></button>
-        <button id="menu-toggle" type="button" aria-label="操作選單" title="操作選單" aria-controls="control-panel" aria-expanded="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
+        <button id="menu-toggle" type="button" aria-label="操作選單" title="操作選單" aria-controls="control-panel" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
       </div>
     </header>
     <output id="image-status" role="status"></output>
     <p id="error" class="error" hidden>請使用支援 WebGL 的瀏覽器開啟 3D 客廳。</p>
   </div>
-  <div class="panel-divider" id="panel-divider" role="separator" tabindex="0" aria-label="調整控制面板寬度" aria-controls="control-panel" aria-orientation="vertical"></div>
-  <aside class="control-panel" id="control-panel" aria-label="控制面板">
+  <div class="panel-divider" id="panel-divider" role="separator" tabindex="0" aria-label="調整控制面板寬度" aria-controls="control-panel" aria-orientation="vertical" hidden></div>
+  <aside class="control-panel" id="control-panel" aria-label="控制面板" hidden>
     <section class="control-bar" id="control-bar" aria-label="客廳控制列">
       <div class="camera-tools">
         <div class="choice-field">
