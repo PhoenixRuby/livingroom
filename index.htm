@@ -3,36 +3,59 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>實木客廳 3D</title>
+<title>客廳</title>
 <style>
 :root{color-scheme:light;--ink:#29251f;--muted:#645e53;--line:#c9c2b3;--paper:#fcfaf5;--accent:#4c3828}
 *{box-sizing:border-box}
 body{margin:0;color:var(--ink);background:#e6ded0;font:14px/1.5 system-ui,"Microsoft JhengHei",sans-serif}
-main{position:relative;height:100svh;min-height:345px;overflow:hidden;isolation:isolate;background:radial-gradient(ellipse at 37% 19%,#f5efe4 0%,#e6ddd0 64%,#d7cdbd 100%)}
+main{position:relative;height:100vh;height:100svh;min-height:345px;overflow:hidden;display:flex;isolation:isolate;background:radial-gradient(ellipse at 37% 19%,#f5efe4 0%,#e6ddd0 64%,#d7cdbd 100%)}
+.scene-view{position:relative;flex:1 1 0;min-width:0;min-height:0;overflow:hidden}
 canvas{display:block;width:100%;height:100%;touch-action:none;cursor:grab;outline-offset:-4px}
 canvas:active{cursor:grabbing}
 canvas[data-cushion],canvas[data-drawer]{cursor:move}
 canvas[data-furniture=move]{cursor:move}
 canvas[data-furniture=rotate]{cursor:ew-resize}
 button{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation}
-button:focus-visible,canvas:focus-visible{outline:2px solid #825d38;outline-offset:3px}
+button:focus-visible,canvas:focus-visible,.panel-divider:focus-visible{outline:2px solid #825d38;outline-offset:3px}
 header{position:absolute;inset:clamp(18px,4vw,42px) clamp(18px,4vw,50px) auto;display:flex;align-items:flex-start;justify-content:space-between;gap:16px;pointer-events:none}
 h1{font-size:clamp(24px,3.2vw,41px);font-weight:650;letter-spacing:.045em;margin:0 0 6px;line-height:1.2}
-header p{margin:0;color:var(--muted);font-size:13px}
+header h1{margin:4px 0 0}
+.quick-tools{display:flex;gap:7px;pointer-events:auto}
+.quick-tools button{display:grid;place-items:center;width:44px;height:44px;border:1px solid #bcb2a1;border-radius:10px;background:#fcfaf1f2;box-shadow:0 2px 10px #38271312}
+.quick-tools button:hover,.quick-tools button[aria-expanded=true]{background:#e8ddca}
+[hidden]{display:none!important}
+[data-resizing]{cursor:col-resize;user-select:none}
+[data-resizing] #scene-view{pointer-events:none}
+.control-panel{flex:0 0 clamp(280px,var(--panel-width,36%),62%);min-width:0;display:flex;flex-direction:column;gap:10px;padding:14px;background:var(--paper);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}
+.panel-divider{position:relative;z-index:1;flex:0 0 9px;background:#ded3c2;box-shadow:inset 1px 0 #bcb2a1;cursor:col-resize;touch-action:none}
+.panel-divider::before{content:"";position:absolute;top:50%;left:3px;width:3px;height:29px;border-radius:4px;background:#9a836b;transform:translateY(-50%)}
+.panel-divider:hover,.panel-divider:focus-visible,[data-resizing] .panel-divider{background:#cdb99e}
+.control-bar{min-width:0}
+.gesture-hint{margin:4px 0;color:var(--muted);font-size:12px}
 .touch-hint{display:none}
-.camera-tools,.angles,.action,.view-pad{pointer-events:auto}
-.camera-tools{display:flex;flex-direction:column;gap:9px;align-items:flex-end}
+.camera-tools,.angles,.action{pointer-events:auto}
+.camera-tools{display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center;min-width:0}
+.camera-tools .angles{max-width:100%}
+.camera-tools .angles button{padding:0 6px;white-space:nowrap}
+.choice-field{width:100%;min-width:0}
+.choice-title{display:block;color:var(--muted);font-size:12px;margin:0 0 2px;font-weight:600}
+.choice-row{display:grid;grid-template-columns:repeat(auto-fill,minmax(55px,1fr));gap:5px;padding:3px 2px 5px}
+.choice{position:relative;display:grid;min-width:0;cursor:pointer}
+.choice input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
+.choice-content{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:51px;padding:5px 3px;border:1px solid #bcb2a1;border-radius:8px;background:#fcfaf1;color:#493524;text-align:center;font-size:12px;line-height:1.3;overflow-wrap:anywhere}
+.choice svg{width:31px;height:23px;flex:none}
+.choice input:checked+.choice-content{color:#fff9ed;background:#564331;border-color:#564331}
+.choice input:focus-visible+.choice-content{outline:2px solid #825d38;outline-offset:1px}
 .angles,.utilities{display:flex;align-items:center;gap:2px;padding:4px;background:#fcfaf1d9;border:1px solid #bcb2a184;border-radius:10px;box-shadow:0 2px 10px #3827130b}
-.angles button,.utilities button,.view-pad button{border:0;background:transparent;border-radius:6px;min-height:36px;padding:0 13px}
+.angles button,.utilities button{border:0;background:transparent;border-radius:6px;min-height:36px;padding:0 13px}
 .angles button[aria-pressed=true],.utilities button[aria-pressed=true]{color:#fff9ed;background:#564331}
-.angles button:hover:not([aria-pressed=true]),.utilities button:hover:not([aria-pressed=true]),.view-pad button:hover{background:#d5c7b86e}
+.angles button:hover:not([aria-pressed=true]),.utilities button:hover:not([aria-pressed=true]){background:#d5c7b86e}
 .utilities button{padding:0;width:38px;display:grid;place-items:center}
 svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round}
-.action{position:absolute;left:clamp(18px,4vw,50px);bottom:clamp(18px,4vw,40px);display:flex;align-items:center;gap:14px}
+.action{display:grid;gap:4px;margin-top:8px;padding-top:8px;border-top:1px solid var(--line)}
 select{font:inherit;color:#493524;background:#fcfaf1e8;border:1px solid #bcb2a1;border-radius:8px;
   padding:7px 8px;min-height:36px;max-width:100%}
-.action[hidden],.layout[hidden],#pillow-place[hidden]{display:none}
-.layout{position:absolute;left:clamp(18px,4vw,50px);bottom:clamp(18px,4vw,40px);display:flex;flex-wrap:wrap;align-items:center;gap:7px 10px;max-width:calc(100% - 130px);padding:9px;background:#fcfaf1e8;border:1px solid #bcb2a1;border-radius:10px}
+.layout{display:flex;flex-wrap:wrap;align-items:center;gap:7px 10px;margin-top:8px;padding-top:8px;border-top:1px solid var(--line)}
 .layout .angles{padding:0;border:0;box-shadow:none;background:transparent}
 .layout label{display:flex;align-items:center;gap:6px;color:#554d41}
 .layout input{width:clamp(85px,14vw,150px);accent-color:#735237}
@@ -47,105 +70,203 @@ select{font:inherit;color:#493524;background:#fcfaf1e8;border:1px solid #bcb2a1;
 #flip{background:#fcfaf1e8;color:#533a2a}
 #flip:hover{background:#efe3cf}
 #status{color:#554d41;font-size:13px}
-.view-pad{position:absolute;right:clamp(18px,4vw,50px);bottom:clamp(18px,4vw,40px);display:grid;grid-template:27px 40px 27px / 27px 40px 27px;gap:2px}
-.view-pad button{min-height:24px;padding:0;background:#fcfaf1ce;border:1px solid #bcb2a184}
-[data-pan=up]{grid-area:1/2}[data-pan=left]{grid-area:2/1}[data-pan=right]{grid-area:2/3}[data-pan=down]{grid-area:3/2}
-#track{grid-area:2/2;border-radius:50%;display:grid;place-items:center;touch-action:none;cursor:grab;background:radial-gradient(circle at 32% 24%,#fffaf1,#d7c7b1 84%)}
-#track:active{cursor:grabbing}
-#track svg{width:27px;height:27px;stroke-width:1}
+.part-icon{display:block;width:34px;height:25px;flex:none}
+.part-highlight{fill:#e0ab70;stroke:#83512b;stroke-width:1.4}
+.object-list{display:grid;gap:6px;min-width:0}
+.object-group{border:1px solid var(--line);border-radius:8px;background:#fffcf6}
+.object-group summary{display:flex;align-items:center;gap:8px;padding:6px 9px;min-height:36px;list-style:none;cursor:pointer;font-weight:650;background:#f6eee2;border-radius:7px}
+.object-group summary::-webkit-details-marker{display:none}
+.object-group summary::after{content:"";width:7px;height:7px;margin-left:auto;border:solid #765b41;border-width:0 1.5px 1.5px 0;transform:rotate(45deg)}
+.object-group[open] summary::after{transform:rotate(225deg)}
+.object-rows{display:grid;gap:3px;padding:4px 6px 6px}
+.object-row{position:relative;display:grid;cursor:pointer}
+.object-row input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
+.object-row-content,.choose-object{display:flex;align-items:center;gap:8px;padding:5px 7px;min-height:38px;color:#493524;border:1px solid transparent;border-radius:7px}
+.object-row-content::after{content:"";flex:none;width:13px;height:13px;margin-left:auto;border:1px solid #a99a86;border-radius:50%}
+.object-row input:checked+.object-row-content,.object-row:hover .object-row-content,.choose-object:hover{background:#eee2d1;border-color:#d6c3ac}
+.object-row input:checked+.object-row-content::after{background:#714f33;box-shadow:inset 0 0 0 3px #fff9ef}
+.object-row input:focus-visible+.object-row-content,.object-group summary:focus-visible{outline:2px solid #825d38;outline-offset:1px}
+.choose-object{width:100%;text-align:left;background:#fcfaf1;border-color:#bcb2a1}
+.choose-object .object-name{flex:1;font-weight:620}
+.choose-object .part-icon{display:block}
+.object-picker{position:fixed;inset:auto 0 0;width:min(520px,100%);max-width:100%;max-height:min(76vh,680px);max-height:min(76dvh,680px);margin:0 auto;padding:0;border:1px solid #bcb2a1;border-radius:16px 16px 0 0;background:var(--paper);color:var(--ink);overflow:hidden}
+.object-picker::backdrop{background:#32251766}
+.picker-title{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:9px 14px;border-bottom:1px solid var(--line)}
+.picker-title h2{margin:0;font-size:17px}
+.picker-title button{width:40px;height:40px;display:grid;place-items:center;background:#fcfaf1;border:1px solid #bcb2a1;border-radius:8px}
+.picker-scroll{max-height:calc(min(76vh,680px) - 60px);max-height:calc(min(76dvh,680px) - 60px);overflow-y:auto;overscroll-behavior:contain;padding:9px 12px calc(12px + env(safe-area-inset-bottom,0px))}
+#image-status{position:absolute;bottom:18px;right:18px;color:#554d41;background:var(--paper);padding:7px 10px;border-radius:8px;pointer-events:none}
+#image-status:empty{display:none}
 .error{position:absolute;inset:50% 20px auto;text-align:center;margin:0}
-@media(max-width:680px){
-  header{display:block}
-  header p{font-size:12px}
-  .camera-tools{margin-top:9px;flex-direction:row;flex-wrap:wrap;align-items:flex-start;justify-content:flex-start;gap:5px}
-  .angles button{padding:0 7px;min-height:33px;white-space:nowrap}
-  .utilities button{width:31px;min-height:33px}
-  .action{gap:7px;align-items:flex-start;flex-direction:column}
+@media(max-width:760px),(max-width:980px) and (pointer:coarse){
+  main{flex-direction:column}
+  .panel-divider{display:none}
+  .control-panel{flex:0 1 auto;max-height:58%;border-top:1px solid #bcb2a1;padding:9px 12px calc(9px + env(safe-area-inset-bottom,0px));gap:7px}
+  .choice-row{grid-template-columns:repeat(auto-fit,minmax(43px,1fr));gap:4px;padding-inline:0}
+  .choice-content{min-height:47px;padding-inline:1px;font-size:11px}
+  .choice svg{width:27px;height:21px}
+  .object-group summary,.object-row-content,.choose-object{min-height:43px}
+  header{inset:12px 12px auto}
+  header h1{font-size:22px}
   #status{font-size:12px}
-  #object-action,#flip,select{padding:4px 7px;font-size:12px;min-height:33px}
-  .view-pad{grid-template:24px 36px 24px / 24px 36px 24px}
-}
-@media(max-width:540px){
-  .action{right:92px}
-  .view-pad{bottom:82px}
-  .layout{max-width:calc(100% - 36px)}
-  main[data-layout] .view-pad{bottom:158px}
+  #object-action,#flip,select{padding:5px 7px;font-size:13px;min-height:36px}
 }
 @media(pointer:coarse){.wheel-hint{display:none}.touch-hint{display:inline}}
-@media(max-height:480px) and (min-width:681px){header{top:13px}.camera-tools{flex-direction:row}.action,.layout,.view-pad{bottom:11px}}
 </style>
 </head>
 <body>
 <main>
-  <canvas tabindex="0" aria-label="互動 3D 實木客廳。可拖曳矮凳、椅墊、抱枕與抽屜把手，點一下抱枕可翻面。開啟排列家具可拖曳家具換位與轉向。拖曳空白處或按方向鍵旋轉視角，雙指開合、捲動或按加減鍵縮放。"></canvas>
-  <header>
-    <div>
-      <h1>實木客廳</h1>
-      <p>拖曳矮凳、椅墊、抱枕或抽屜把手 · 點抱枕翻面<span class="wheel-hint"> · 捲動縮放</span><span class="touch-hint"> · 雙指開合縮放</span></p>
-    </div>
-    <div class="camera-tools">
-      <select id="scope" aria-label="觀察範圍">
-        <option value="room">客廳全景</option>
-        <option value="single">左側單人椅</option>
-        <option value="opposite">右側單人椅</option>
-        <option value="sofa">三人椅</option>
-        <option value="table">玻璃茶几</option>
-        <option value="side-table">玻璃小桌</option>
-      </select>
-      <div class="angles" role="group" aria-label="預設視角">
-        <button type="button" data-view="home" aria-pressed="true">斜前</button>
-        <button type="button" data-view="front" aria-pressed="false">正面</button>
-        <button type="button" data-view="side" aria-pressed="false">側面</button>
-        <button type="button" data-view="back" aria-pressed="false">背面</button>
-        <button type="button" data-view="under" aria-pressed="false">仰視</button>
+  <div class="scene-view" id="scene-view">
+    <canvas tabindex="0" aria-label="互動 3D 客廳。可拖曳矮凳、椅墊、抱枕與抽屜把手，點一下抱枕可翻面。開啟排列家具可拖曳家具換位與轉向。拖曳空白處或按方向鍵旋轉視角，雙指開合、捲動或按加減鍵縮放。"></canvas>
+    <header>
+      <h1>客廳</h1>
+      <div class="quick-tools">
+        <button id="save-image" type="button" aria-label="儲存高清圖片" title="儲存高清圖片" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-4-4 4 4 4-4M4 16v4h16v-4"/></svg></button>
+        <button id="menu-toggle" type="button" aria-label="操作選單" title="操作選單" aria-controls="control-panel" aria-expanded="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
       </div>
-      <div class="utilities" role="group" aria-label="視角操作">
-        <button id="pan-mode" type="button" aria-label="切換平移模式" aria-pressed="false" title="平移模式"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v18M3 12h18M9 6l3-3 3 3m-6 12 3 3 3-3M6 9l-3 3 3 3m12-6 3 3-3 3"/></svg></button>
-        <button id="zoom-out" type="button" aria-label="縮小" title="縮小"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg></button>
-        <button id="zoom-in" type="button" aria-label="放大" title="放大"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M12 5v14"/></svg></button>
-        <button id="reset" type="button" aria-label="重設視角" title="重設視角"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-8 9 8M6 10v10h12V10M10 20v-6h4v6"/></svg></button>
+    </header>
+    <output id="image-status" role="status"></output>
+    <p id="error" class="error" hidden>請使用支援 WebGL 的瀏覽器開啟 3D 客廳。</p>
+  </div>
+  <div class="panel-divider" id="panel-divider" role="separator" tabindex="0" aria-label="調整控制面板寬度" aria-controls="control-panel" aria-orientation="vertical"></div>
+  <aside class="control-panel" id="control-panel" aria-label="控制面板">
+    <section class="control-bar" id="control-bar" aria-label="客廳控制列">
+      <div class="camera-tools">
+        <div class="choice-field">
+          <span id="scope-label" class="choice-title">查看範圍</span>
+          <div id="scope" class="choice-row" role="radiogroup" aria-labelledby="scope-label"></div>
+        </div>
+        <div class="angles" role="group" aria-label="預設視角">
+          <button type="button" data-view="home" aria-pressed="true">斜前</button>
+          <button type="button" data-view="front" aria-pressed="false">正面</button>
+          <button type="button" data-view="side" aria-pressed="false">側面</button>
+          <button type="button" data-view="back" aria-pressed="false">背面</button>
+          <button type="button" data-view="under" aria-pressed="false">仰視</button>
+        </div>
+        <div class="utilities" role="group" aria-label="視角操作">
+          <button id="pan-mode" type="button" aria-label="切換平移模式" aria-pressed="false" title="平移模式"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v18M3 12h18M9 6l3-3 3 3m-6 12 3 3 3-3M6 9l-3 3 3 3m12-6 3 3-3 3"/></svg></button>
+          <button id="zoom-out" type="button" aria-label="縮小" title="縮小"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg></button>
+          <button id="zoom-in" type="button" aria-label="放大" title="放大"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M12 5v14"/></svg></button>
+          <button id="reset" type="button" aria-label="重設視角" title="重設視角"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-8 9 8M6 10v10h12V10M10 20v-6h4v6"/></svg></button>
+        </div>
+        <button id="layout-mode" type="button" aria-pressed="false" aria-controls="layout">排列家具</button>
       </div>
-      <button id="layout-mode" type="button" aria-pressed="false" aria-controls="layout">排列家具</button>
+      <div class="action">
+        <span id="item-label" class="choice-title">物件</span>
+        <button class="choose-object" id="choose-object" type="button" aria-haspopup="dialog" aria-controls="object-picker" hidden>
+          <span id="chosen-icon" aria-hidden="true"></span><span id="chosen-name" class="object-name"></span>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+        </button>
+        <div id="object-inline">
+          <div id="item-select" class="object-list" role="radiogroup" aria-label="物件"></div>
+        </div>
+        <div class="object-tools" role="group" aria-label="家具物件">
+          <button id="object-action" type="button">椅墊放到地上</button>
+          <button id="flip" type="button" hidden>翻面</button>
+          <select id="pillow-place" aria-label="放置抱枕" hidden></select>
+        </div>
+        <output id="status" role="status">椅墊在椅面上</output>
+      </div>
+      <div class="layout" id="layout" role="group" aria-label="家具排列" hidden>
+        <select id="layout-item" aria-label="選擇家具"></select>
+        <div class="angles" role="group" aria-label="拖曳方式">
+          <button id="move-furniture" type="button" aria-pressed="true">移動</button>
+          <button id="rotate-furniture" type="button" aria-pressed="false">旋轉</button>
+        </div>
+        <label for="furniture-angle">角度 <input id="furniture-angle" type="range" min="-180" max="180" step="1"><output id="angle-value" for="furniture-angle"></output></label>
+        <span class="layout-hint" id="layout-hint">拖曳家具可換位，拖曳空白處可轉視角。</span>
+      </div>
+      <p class="gesture-hint">拖曳空白處轉視角 · 點抱枕翻面<span class="wheel-hint"> · 捲動縮放</span><span class="touch-hint"> · 雙指開合縮放</span></p>
+    </section>
+  </aside>
+  <dialog class="object-picker" id="object-picker" aria-labelledby="object-picker-title">
+    <div class="picker-title">
+      <h2 id="object-picker-title">選擇物件</h2>
+      <button id="close-object-picker" type="button" aria-label="關閉物件清單">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M6 18 18 6"/></svg>
+      </button>
     </div>
-  </header>
-  <div class="action">
-    <div class="object-tools" role="group" aria-label="家具物件">
-      <select id="item-select" aria-label="選擇要移動的物件"></select>
-      <button id="object-action" type="button">椅墊放到地上</button>
-      <button id="flip" type="button" hidden>翻面</button>
-      <select id="pillow-place" aria-label="放置抱枕" hidden></select>
-    </div>
-    <output id="status" role="status">椅墊在椅面上</output>
-  </div>
-  <div class="layout" id="layout" role="group" aria-label="家具排列" hidden>
-    <select id="layout-item" aria-label="選擇家具"></select>
-    <div class="angles" role="group" aria-label="拖曳方式">
-      <button id="move-furniture" type="button" aria-pressed="true">移動</button>
-      <button id="rotate-furniture" type="button" aria-pressed="false">旋轉</button>
-    </div>
-    <label for="furniture-angle">角度 <input id="furniture-angle" type="range" min="-180" max="180" step="1"><output id="angle-value" for="furniture-angle"></output></label>
-    <span class="layout-hint" id="layout-hint">拖曳家具可換位，拖曳空白處可轉視角。</span>
-  </div>
-  <div class="view-pad" role="group" aria-label="視角方向控制">
-    <button type="button" data-pan="up" aria-label="向上平移">↑</button>
-    <button type="button" data-pan="left" aria-label="向左平移">←</button>
-    <button type="button" data-pan="right" aria-label="向右平移">→</button>
-    <button type="button" data-pan="down" aria-label="向下平移">↓</button>
-    <button id="track" type="button" aria-label="拖曳旋轉視角，按一下回到斜前視角" title="拖曳旋轉"><svg viewBox="0 0 28 28" aria-hidden="true"><circle cx="14" cy="14" r="11"/><ellipse cx="14" cy="14" rx="11" ry="5"/><ellipse cx="14" cy="14" rx="5" ry="11"/><path d="M3 14h22"/></svg></button>
-  </div>
-  <p id="error" class="error" hidden>請使用支援 WebGL 的瀏覽器開啟 3D 客廳。</p>
+    <div class="picker-scroll" id="object-sheet"></div>
+  </dialog>
 </main>
 <script>
 'use strict';
 (() => {
 const canvas = document.querySelector('canvas');
-const gl = canvas.getContext('webgl', {alpha:true, antialias:true, premultipliedAlpha:false});
+const gl = canvas.getContext('webgl', {alpha:false, antialias:true});
 const error = document.querySelector('#error');
 if (!gl) {
   error.hidden = false;
   for (const button of document.querySelectorAll('button')) button.disabled = true;
   return;
 }
+const main=document.querySelector('main');
+const compactScreen=matchMedia('(max-width:760px), (max-width:980px) and (pointer:coarse)');
+const menuToggle=document.querySelector('#menu-toggle');
+const controlPanel=document.querySelector('#control-panel');
+const divider=document.querySelector('#panel-divider');
+const objectPicker=document.querySelector('#object-picker');
+const saveImage=document.querySelector('#save-image');
+const imageStatus=document.querySelector('#image-status');
+let panelRatio=.36,resizeDrag=null;
+function updateControls(){
+  divider.hidden=controlPanel.hidden||compactScreen.matches;
+  if(divider.hidden&&resizeDrag)endResize({pointerId:resizeDrag.id});
+  syncDivider();
+}
+function toggleMenu(open){
+  menuToggle.setAttribute('aria-expanded',String(open));
+  controlPanel.hidden=!open;
+  updateControls();
+}
+menuToggle.addEventListener('click',()=>toggleMenu(controlPanel.hidden));
+compactScreen.addEventListener('change',updateControls);
+main.addEventListener('keydown',e=>{
+  if(e.key==='Escape'&&!objectPicker.open&&!controlPanel.hidden){
+    toggleMenu(false);
+    menuToggle.focus();
+  }
+});
+function syncDivider(){
+  const width=main.clientWidth;
+  if(divider.hidden||!width)return;
+  const minimum=Math.round(280/width*100);
+  divider.setAttribute('aria-valuemin',String(minimum));
+  divider.setAttribute('aria-valuemax','62');
+  divider.setAttribute('aria-valuenow',String(Math.min(62,Math.max(minimum,Math.round(panelRatio*100)))));
+}
+function resizePanel(width){
+  const available=main.clientWidth;
+  if(!available)return;
+  panelRatio=Math.min(.62,Math.max(280/available,width/available));
+  main.style.setProperty('--panel-width',100*panelRatio+'%');
+  syncDivider();
+}
+divider.addEventListener('pointerdown',e=>{
+  if(e.button!==0||resizeDrag)return;
+  resizeDrag={id:e.pointerId,x:e.clientX,width:controlPanel.clientWidth};
+  divider.setPointerCapture(e.pointerId);
+  divider.focus({preventScroll:true});
+  main.toggleAttribute('data-resizing',true);
+  e.preventDefault();
+});
+divider.addEventListener('pointermove',e=>{
+  if(resizeDrag?.id===e.pointerId)resizePanel(resizeDrag.width+resizeDrag.x-e.clientX);
+});
+function endResize(e){
+  if(resizeDrag?.id!==e.pointerId)return;
+  resizeDrag=null;
+  main.toggleAttribute('data-resizing',false);
+}
+for(const event of ['pointerup','pointercancel','lostpointercapture'])divider.addEventListener(event,endResize);
+divider.addEventListener('keydown',e=>{
+  const width=controlPanel.clientWidth;
+  const target={ArrowLeft:width+24,ArrowRight:width-24,Home:280,End:main.clientWidth}[e.key];
+  if(target===undefined)return;
+  e.preventDefault();
+  resizePanel(target);
+});
+updateControls();
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(v, hi));
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -968,10 +1089,16 @@ const mainProgram=program(positionSource+`
   attribute vec3 aNormal,aGrain,aTint;
   attribute float aRelief;
   uniform mat4 uLightMatrix;
+  uniform mediump int uMaterial;
   varying vec3 vWorld,vNormal,vGrain,vTint;
   varying float vRelief;
   varying vec4 vLight;
   void main(){
+    if(uMaterial==6){
+      vWorld=vec3(sign(aPosition.xz),0.0);
+      gl_Position=vec4(vWorld,1.0);
+      return;
+    }
     vWorld=uRotation*aPosition+uOffset;
     vNormal=uRotation*aNormal; vGrain=aGrain; vTint=aTint; vRelief=aRelief;
     vLight=uLightMatrix*vec4(vWorld,1.0);
@@ -983,7 +1110,7 @@ const mainProgram=program(positionSource+`
   uniform sampler2D uShadow,uPrint;
   uniform float uShadowStep,uFloorOpacity;
   uniform vec4 uFloorFurniture[7];
-  uniform int uMaterial;
+  uniform mediump int uMaterial;
   varying vec3 vWorld,vNormal,vGrain,vTint;
   varying float vRelief;
   varying vec4 vLight;
@@ -1046,6 +1173,16 @@ const mainProgram=program(positionSource+`
     return feet*.22+contact(p,center,body,.028)*.105;
   }
   void main(){
+    if(uMaterial==6){
+      vec2 uv=vWorld.xy*vec2(.5,-.5)+.5;
+      float radius=length((uv-vec2(.37,.19))*vec2(1.0,.96));
+      vec3 bright=vec3(245.0,239.0,228.0)/255.0;
+      vec3 middle=vec3(230.0,221.0,208.0)/255.0;
+      vec3 edge=vec3(215.0,205.0,189.0)/255.0;
+      vec3 tone=mix(bright,middle,clamp(radius/.64,0.0,1.0));
+      gl_FragColor=vec4(mix(tone,edge,clamp((radius-.64)/.36,0.0,1.0)),1.0);
+      return;
+    }
     vec3 n=normalize(vNormal), toEye=normalize(uEye-vWorld);
     float nl=max(dot(n,uLight),0.0), shade=shadow(n);
     vec3 halfWay=normalize(uLight+toEye);
@@ -1398,8 +1535,7 @@ function placePillowFromMenu(){
   }
   const f=surface?.furniture||pad?.furniture;
   if(scope!=='room'&&scope!==f.key){
-    scopeControl.value='room';
-    changeScope();
+    changeScope('room');
   }
   go(item,surface?'table':'seat',target.position,target.mount,surface);
 }
@@ -1437,8 +1573,7 @@ function setLayoutMode(active){
   if(active){
     const focused=furniture.find(f=>f.key===scope);
     if(focused)selectFurniture(focused);
-    scopeControl.value='room';
-    if(scope!=='room')changeScope();
+    if(scope!=='room')changeScope('room');
   }
   canvas.removeAttribute('data-furniture');
   canvas.removeAttribute('data-cushion');
@@ -1470,26 +1605,131 @@ for(const pad of pads){
 for(const surface of pillowSurfaces)addChoice(pillowPlace,surface.key,surface.label);
 addChoice(pillowPlace,'floor','放到空地上');
 pillowPlace.addEventListener('change',placePillowFromMenu);
+const choiceIcons={
+  room:'M10 14 20 5l10 9M13 12v13h14V12m-10 13v-8h6v8',
+  chair:'M11 16V8q0-2 2-2h14q2 0 2 2v8M8 15v6h24v-6M11 21v4m18-4v4M11 17h18',
+  sofa:'M4 16V8q0-2 2-2h28q2 0 2 2v8M2 15v6h36v-6M5 21v4m30-4v4M4 17h32M15 6v15m10-15v15',
+  'long-table':'M2 13l4-5h28l4 5v3H2zm0 0h36M6 16v9m28-9v9',
+  'side-table':'M10 8l4-5h12l4 5v3H10zm0 0h20M12 11v16m16-16v16M12 21h16m-16 2h16',
+  pillow:'M14 6q6-2 12 0v15q-6 2-12 0zm4 8h4m-2-2v4',
+  stool:'M11 8h18v4H11zm3 4-2 12m14-12 2 12m-15-5h14'
+};
+const scopeChoices=[
+  ['room','全景','room'],['single','左單座','chair'],['sofa','三人座','sofa'],
+  ['opposite','右單座','chair'],['table','長桌','long-table'],['side-table','小桌','side-table']
+];
+const furnitureIcons=Object.fromEntries(scopeChoices.map(([key,,icon])=>[key,icon]));
+const furnitureNames=Object.fromEntries(scopeChoices.map(([key,label])=>[key,label]));
+function iconSvg(icon,highlight=''){
+  return '<svg class="part-icon" viewBox="0 0 40 30" aria-hidden="true"><path d="'+choiceIcons[icon]+'"/>'+highlight+'</svg>';
+}
+function objectIcon(item){
+  const furniture=currentFurniture(item);
+  const shape=furnitureIcons[furniture.key];
+  const center=furniture===sofa?[9.5,20,30.5][item.mount?.pad.index??item.index]??20:20;
+  const highlight=(x,y,w,h)=>'<rect class="part-highlight" x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" rx="1.3"/>';
+  if(item.kind==='pad')return iconSvg(shape,highlight(center-4,15.5,8,4));
+  if(item.kind==='drawer'){
+    const left=furniture===table?(item.index===0?22:7):center-4;
+    const width=furniture===table?11:8;
+    return iconSvg(shape,highlight(left,21,width,4));
+  }
+  if(item.kind==='stool')return iconSvg('stool',highlight(item.index===0?12:21,8,7,4));
+  if(item.mount)return iconSvg(shape,highlight(center-2.8,9,5.6,7));
+  if(item.surface)return iconSvg(shape,highlight(16,item.surface.kind==='top'?5:18,8,4));
+  return iconSvg('pillow',highlight(14,7,12,14));
+}
+function addRadio(container,name,value,label,icon,list=false){
+  const choice=document.createElement('label');
+  choice.className=list?'object-row':'choice';
+  const input=document.createElement('input');
+  input.type='radio';
+  input.name=name;
+  input.value=value;
+  input.setAttribute('aria-label',label);
+  choice.title=label;
+  const content=document.createElement('span');
+  content.className=list?'object-row-content':'choice-content';
+  content.innerHTML=icon;
+  const text=document.createElement('span');
+  text.textContent=label;
+  content.append(text);
+  choice.append(input,content);
+  container.append(choice);
+  return content;
+}
+function markChoice(row,value){
+  for(const input of row.querySelectorAll('input'))input.checked=input.value===value;
+}
+for(const [key,label,icon] of scopeChoices)addRadio(scopeControl,scopeControl.id,key,label,iconSvg(icon));
+markChoice(scopeControl,scope);
+const actionPanel=document.querySelector('.action');
+const chooseObject=document.querySelector('#choose-object');
+const chosenIcon=document.querySelector('#chosen-icon');
+const chosenName=document.querySelector('#chosen-name');
+const objectInline=document.querySelector('#object-inline');
+const objectSheet=document.querySelector('#object-sheet');
+const objectGroups=new Map(),objectIcons=new Map();
+function updatePickerLayout(){
+  const mobile=compactScreen.matches;
+  if(!mobile&&objectPicker.open)objectPicker.close();
+  chooseObject.hidden=!mobile;
+  const parent=mobile?objectSheet:objectInline;
+  if(objectControl.parentElement!==parent)parent.append(objectControl);
+}
+compactScreen.addEventListener('change',updatePickerLayout);
+updatePickerLayout();
+chooseObject.addEventListener('click',()=>{
+  const group=objectGroups.get(currentFurniture(selected).key);
+  if(group)group.open=true;
+  if(!objectPicker.open)objectPicker.showModal();
+});
+document.querySelector('#close-object-picker').addEventListener('click',()=>objectPicker.close());
+objectPicker.addEventListener('close',()=>{
+  if(compactScreen.matches&&!controlPanel.hidden&&!actionPanel.hidden)chooseObject.focus({preventScroll:true});
+});
 function populateItems(){
+  const expanded=new Set([...objectGroups].filter(([,group])=>group.open).map(([key])=>key));
+  objectGroups.clear();
+  objectIcons.clear();
   objectControl.replaceChildren();
   const visibleItems=allItems.filter(inScope);
-  document.querySelector('.action').hidden=layoutActive||visibleItems.length===0;
+  actionPanel.hidden=layoutActive||visibleItems.length===0;
+  if(actionPanel.hidden&&objectPicker.open)objectPicker.close();
   if(!visibleItems.length)return;
+  const selectedItem=visibleItems.includes(selected)?selected:visibleItems[0];
   for(const f of furniture){
-    if(scope!=='room'&&f.key!==scope) continue;
-    const group=document.createElement('optgroup');
-    group.label=f.label;
-    for(const item of visibleItems.filter(item=>currentFurniture(item)===f)){
-      const option=document.createElement('option');
-      option.value=item.key;option.textContent=item.label;group.append(option);
+    const items=visibleItems.filter(item=>currentFurniture(item)===f);
+    if(!items.length)continue;
+    const group=document.createElement('details');
+    group.className='object-group';
+    group.open=expanded.has(f.key)||currentFurniture(selectedItem)===f;
+    const heading=document.createElement('summary');
+    heading.innerHTML=iconSvg(furnitureIcons[f.key]);
+    heading.append(furnitureNames[f.key]);
+    const rows=document.createElement('div');
+    rows.className='object-rows';
+    for(const item of items){
+      const content=addRadio(rows,objectControl.id,item.key,item.label,objectIcon(item),true);
+      objectIcons.set(item,content);
     }
+    group.append(heading,rows);
     objectControl.append(group);
+    objectGroups.set(f.key,group);
   }
-  selectItem(inScope(selected)?selected:allItems.find(inScope));
+  selectItem(selectedItem);
 }
 function selectItem(item){
+  const owner=currentFurniture(item);
+  const group=objectGroups.get(owner.key);
+  if(selected!==item&&group)group.open=true;
   selected=item;
-  objectControl.value=item.key;
+  markChoice(objectControl,item.key);
+  chosenName.textContent=furnitureNames[owner.key]+' · '+item.label;
+  const icon=objectIcon(item);
+  chosenIcon.innerHTML=icon;
+  const content=objectIcons.get(item);
+  if(content)content.querySelector('svg').outerHTML=icon;
   const isDrawer=item.kind==='drawer';
   const isPillow=item.kind==='pillow';
   const isStool=item.kind==='stool';
@@ -1510,9 +1750,15 @@ function furnitureLabel(item) { return currentFurniture(item).label+' '+item.lab
 function onFurniture(item) {
   return item.place==='seat' && (!item.mount || item.mount.frame || item.mount.pad.place==='seat');
 }
-objectControl.addEventListener('change',()=>{
-  const item=allItems.find(item=>item.key===objectControl.value);
-  if(item) selectItem(item);
+objectControl.addEventListener('change',e=>{
+  const item=allItems.find(item=>item.key===e.target.value);
+  if(item){
+    selectItem(item);
+    if(objectPicker.open)objectPicker.close();
+  }
+});
+objectControl.addEventListener('click',e=>{
+  if(objectPicker.open&&e.target.value===selected.key)objectPicker.close();
 });
 populateItems();
 
@@ -1530,7 +1776,7 @@ for(const model of staticModels)updateFitCorners(model);
 const camera={yaw:views.home[0],pitch:views.home[1],zoom:1,pan:zero.slice()};
 const desired={...camera,pan:zero.slice()};
 let cameraView,framing,fitMoving=false,aspect=1,bounds;
-let lastFrame=0,requestedFrame=null,shadowDirty=true;
+let lastFrame=0,requestedFrame=null,shadowDirty=true,sceneMatrix=null;
 function readBounds(){
   bounds=canvas.getBoundingClientRect();
   aspect=bounds.width/Math.max(1,bounds.height);
@@ -1599,8 +1845,9 @@ function chooseView(name,reset=false) {
   viewSelected(name);
   schedule();
 }
-function changeScope(){
-  scope=scopeControl.value;
+function changeScope(value){
+  scope=value;
+  markChoice(scopeControl,scope);
   if(layoutActive&&scope!=='room')setLayoutMode(false);
   populateItems();
   for(const button of presets){
@@ -1610,7 +1857,7 @@ function changeScope(){
   shadowDirty=true;
   chooseView('home',true);
 }
-scopeControl.addEventListener('change',changeScope);
+scopeControl.addEventListener('change',e=>changeScope(e.target.value));
 function orbit(dx,dy){
   desired.yaw-=dx*.009;
   desired.pitch=clamp(desired.pitch+dy*.008,-1.42,1.42);
@@ -1644,31 +1891,6 @@ document.querySelector('#zoom-out').addEventListener('click',()=>zoomBy(1/1.18))
 panMode.addEventListener('click',()=>{
   panMode.setAttribute('aria-pressed',String(panMode.getAttribute('aria-pressed')!=='true'));
 });
-for(const button of document.querySelectorAll('[data-pan]')){
-  const move={up:[0,47],left:[47,0],right:[-47,0],down:[0,-47]}[button.dataset.pan];
-  button.addEventListener('click',()=>pan(...move));
-}
-const track=document.querySelector('#track');
-let trackGesture=null;
-track.addEventListener('pointerdown',e=>{
-  if(e.button!==0 || gesture) return;
-  track.setPointerCapture(e.pointerId);
-  trackGesture={id:e.pointerId,x:e.clientX,y:e.clientY,moved:false};
-});
-track.addEventListener('pointermove',e=>{
-  if(trackGesture?.id!==e.pointerId) return;
-  const dx=e.clientX-trackGesture.x,dy=e.clientY-trackGesture.y;
-  if(dx||dy) trackGesture.moved=true;
-  orbit(dx,dy);
-  Object.assign(trackGesture,{x:e.clientX,y:e.clientY});
-});
-track.addEventListener('pointerup',e=>{
-  if(trackGesture?.id!==e.pointerId) return;
-  if(!trackGesture.moved) chooseView('home',true);
-  trackGesture=null;
-});
-track.addEventListener('lostpointercapture',()=>{trackGesture=null});
-track.addEventListener('click',e=>{if(e.detail===0)chooseView('home')});
 canvas.addEventListener('wheel',e=>{
   e.preventDefault();
   if(!gesture?.item) zoomBy(Math.exp(-clamp(e.deltaY,-145,145)*.0017));
@@ -1927,8 +2149,7 @@ function putBack(item){
     const landing=occupied?chairPillowPosition(item,base.pad):{mount:preferred,position:mountPosition(preferred,item)};
     if(!landing){status.value='原座位已放滿抱枕，可用選單換到其他座位。';return;}
     if(scope!=='room'&&scope!==base.pad.furniture.key){
-      scopeControl.value='room';
-      changeScope();
+      changeScope('room');
     }
     go(item,'seat',landing.position,landing.mount);
   }
@@ -2048,7 +2269,7 @@ function render(now){
   }
   const panning=Math.hypot(...sub(desired.pan,camera.pan))>.0001;
   camera.pan=panning?camera.pan.map((v,i)=>lerp(v,desired.pan[i],easing)):desired.pan.slice();
-  const matrix=updateView(easing);
+  sceneMatrix=updateView(easing);
   for(const item of softItems) moving=moveSoft(item,dt)||moving;
   for(const item of slidingItems) moving=moveSlide(item,dt)||moving;
   if(shadowDirty){
@@ -2061,11 +2282,20 @@ function render(now){
     drawModels(depthUniform,false);
     shadowDirty=false;
   }
+  drawScene(sceneMatrix,width,height,guide);
+  saveImage.disabled=false;
+  if(moving||fitMoving||(panning&&easing<1))schedule();
+}
+function drawScene(matrix,width,height,placementGuide=null){
   gl.bindFramebuffer(gl.FRAMEBUFFER,null);
   gl.viewport(0,0,width,height);
-  gl.clearColor(0,0,0,0);
+  gl.clearColor(.90,.867,.816,1);
   gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
   gl.useProgram(mainProgram);
+  gl.depthMask(false);
+  gl.uniform1i(mainUniform.uMaterial,6);
+  drawMesh(meshes.floor,zero,mainUniform,true);
+  gl.depthMask(true);
   gl.uniformMatrix4fv(mainUniform.uMatrix,false,matrix);
   gl.uniformMatrix4fv(mainUniform.uLightMatrix,false,lightMatrix);
   gl.uniform3fv(mainUniform.uEye,cameraView.eye);
@@ -2079,12 +2309,14 @@ function render(now){
   gl.uniform1i(mainUniform.uPrint,1);
   const floorOpacity=smooth(clamp((cameraView.eye[1]+.24)/.29,0,1));
   if(floorOpacity>0){
+    gl.enable(gl.BLEND);
     gl.depthMask(false);
     gl.uniform1f(mainUniform.uFloorOpacity,floorOpacity);
     gl.uniform4fv(mainUniform['uFloorFurniture[0]'],floorPoses());
     gl.uniform1i(mainUniform.uMaterial,2);
     drawMesh(meshes.floor,zero,mainUniform,true);
     gl.depthMask(true);
+    gl.disable(gl.BLEND);
   }
   drawModels(mainUniform,true);
   const visibleGlass=glassModels.filter(inScope);
@@ -2098,14 +2330,52 @@ function render(now){
     gl.disable(gl.CULL_FACE);
     gl.disable(gl.BLEND);
   }
-  if(guide){
+  if(placementGuide){
     gl.enable(gl.BLEND);
     gl.uniform1i(mainUniform.uMaterial,3);
-    drawMesh(meshes.guide,guide.position,mainUniform,true,guide.rotation);
+    drawMesh(meshes.guide,placementGuide.position,mainUniform,true,placementGuide.rotation);
     gl.disable(gl.BLEND);
   }
-  if(moving||fitMoving||(panning&&easing<1))schedule();
 }
+function captureScene(){
+  const screenWidth=canvas.width,screenHeight=canvas.height;
+  const [maxWidth,maxHeight]=gl.getParameter(gl.MAX_VIEWPORT_DIMS);
+  const limit=gl.getParameter(gl.MAX_RENDERBUFFER_SIZE);
+  const scale=Math.min(3840/Math.max(screenWidth,screenHeight),
+    Math.min(maxWidth,limit)/screenWidth,Math.min(maxHeight,limit)/screenHeight);
+  const width=Math.max(1,Math.round(screenWidth*scale)),height=Math.max(1,Math.round(screenHeight*scale));
+  try{
+    canvas.width=width;
+    canvas.height=height;
+    drawScene(sceneMatrix,width,height);
+    const url=canvas.toDataURL('image/png');
+    if(!url.startsWith('data:image/png;base64,'))throw new Error('PNG encoding failed');
+    return url;
+  }finally{
+    canvas.width=screenWidth;
+    canvas.height=screenHeight;
+    drawScene(sceneMatrix,screenWidth,screenHeight,guide);
+  }
+}
+saveImage.addEventListener('click',()=>{
+  if(!sceneMatrix)return;
+  imageStatus.textContent='';
+  try{
+    const data=captureScene().split(',')[1];
+    const bytes=Uint8Array.from(atob(data),character=>character.charCodeAt(0));
+    const url=URL.createObjectURL(new Blob([bytes],{type:'image/png'}));
+    const link=document.createElement('a');
+    link.href=url;
+    link.download='livingroom-3d.png';
+    document.body.append(link);
+    try{link.click();}finally{
+      link.remove();
+      setTimeout(()=>URL.revokeObjectURL(url),60000);
+    }
+  }catch{
+    imageStatus.textContent='無法儲存圖片，請再試一次。';
+  }
+});
 
 function seatDestination(item,ray){
   const point=atHeight(ray,seatY);
@@ -2175,7 +2445,7 @@ function pinchSample(){
   return {span:Math.max(12,Math.hypot(...sub(a,b))),center:mul(add(a,b),.5)};
 }
 canvas.addEventListener('pointerdown',e=>{
-  if(trackGesture||!cameraView||![0,1,2].includes(e.button))return;
+  if(!cameraView||![0,1,2].includes(e.button))return;
   if(e.pointerType==='touch'){
     if(gesture&&!canvasTouches.has(gesture.id))return;
     canvasTouches.set(e.pointerId,[e.clientX,e.clientY]);
@@ -2331,7 +2601,10 @@ canvas.addEventListener('webglcontextlost',e=>{
   error.textContent='3D 繪圖暫時中斷，重新整理即可再次開啟。';
   error.hidden=false;
 });
-new ResizeObserver(schedule).observe(canvas);
+new ResizeObserver(()=>{
+  syncDivider();
+  schedule();
+}).observe(canvas);
 schedule();
 })();
 </script>
